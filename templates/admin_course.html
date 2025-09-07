@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>{{ course.code }} — {{ course.name }}</h3>
+
+{% if improvements and improvements|length > 0 %}
+<div class="card mb-3 shadow-soft">
+  <div class="card-body">
+    <h5 class="mb-2">Top improvement themes</h5>
+    <ul class="list-group list-group-flush">
+      {% for it in improvements %}
+      <li class="list-group-item">
+        <div class="d-flex justify-content-between align-items-center">
+          <strong>{{ it.phrase }}</strong>
+          <span class="badge bg-danger-subtle text-danger">x{{ it.count }}</span>
+        </div>
+        {% if it.examples %}
+          <div class="mt-1">
+            <small class="text-muted">
+              e.g. {{ it.examples[0] }}{% if it.examples|length > 1 %}; {{ it.examples[1] }}{% endif %}
+            </small>
+          </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-success">No clear improvement themes detected yet 🎉</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+      <h5 class="mb-0">Reviews</h5>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin_course_pdf', course_id=course.id) }}">Export PDF</a>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr><th>Date</th><th>Rating</th><th>Sentiment</th><th>Feedback</th></tr>
+        </thead>
+        <tbody>
+          {% for r in reviews %}
+          <tr>
+            <td>{{ r.created_at.strftime('%Y-%m-%d') }}</td>
+            <td>{{ r.rating }}</td>
+            <td>
+              {% if r.sentiment_label == 1 %}
+                <span class="badge bg-success">Positive</span>
+              {% elif r.sentiment_label == 0 %}
+                <span class="badge bg-danger">Negative</span>
+              {% else %}
+                <span class="badge bg-secondary">Neutral</span>
+              {% endif %}
+            </td>
+            <td style="white-space: pre-wrap;">{{ r.text }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-muted">No reviews yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .kpi-card .kpi-value { font-size: 1.6rem; font-weight: 700; }
+  .kpi-card .kpi-sub   { color: #6c757d; }
+  .badge-sent { font-weight: 600; }
+  .progress-sm { height: .6rem; }
+  .card { border-radius: 14px; }
+  .shadow-soft { box-shadow: 0 8px 30px rgba(0,0,0,.06); }
+</style>
+
+<h3 class="mb-3">Admin — Course Summary</h3>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-3">
+    <div class="card kpi-card shadow-soft"><div class="card-body d-flex gap-2">
+      <i class="bi bi-people-fill fs-3 text-primary"></i>
+      <div><div class="kpi-sub">Total Reviews</div><div class="kpi-value" id="kpiTotal">—</div></div>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-3">
+    <div class="card kpi-card shadow-soft"><div class="card-body d-flex gap-2">
+      <i class="bi bi-star-fill fs-3 text-warning"></i>
+      <div><div class="kpi-sub">Avg Rating (overall)</div><div class="kpi-value" id="kpiAvg">—</div></div>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-6">
+    <div class="card kpi-card shadow-soft"><div class="card-body">
+      <div class="row text-center">
+        <div class="col"><div class="kpi-sub">Positive</div><div class="kpi-value text-success" id="kpiPos">—</div></div>
+        <div class="col"><div class="kpi-sub">Neutral</div><div class="kpi-value text-secondary" id="kpiNeu">—</div></div>
+        <div class="col"><div class="kpi-sub">Negative</div><div class="kpi-value text-danger" id="kpiNeg">—</div></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-4 shadow-soft">
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between">
+      <h5 class="mb-0">Sentiment by Course</h5>
+      <small class="text-muted">Stacked (Pos / Neu / Neg)</small>
+    </div>
+    <div class="mt-3" style="height: 360px;">
+      <canvas id="sentimentChart"></canvas>
+    </div>
+    <div id="chartError" class="text-danger small mt-2" style="display:none;"></div>
+  </div>
+</div>
+
+<div class="card shadow-soft">
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+      <h5 class="mb-0">Courses</h5>
+      <small class="text-muted">Click actions to view details or export PDF</small>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr>
+            <th>Code</th><th style="min-width:220px;">Name</th>
+            <th>#Reviews</th><th>Avg Rating</th>
+            <th>Sentiment Mix</th><th style="min-width:220px;">What to improve</th>
+            <th>Pos</th><th>Neu</th><th>Neg</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for row in data %}
+          <tr>
+            <td class="fw-semibold">{{ row.code }}</td>
+            <td>{{ row.name }}</td>
+            <td>{{ row.n }}</td>
+            <td>{{ '%.2f'|format(row.avg_rating) }}</td>
+            <td style="min-width:180px;">
+              {% set total = (row.pos + row.neu + row.neg) if (row.pos + row.neu + row.neg) > 0 else 1 %}
+              <div class="progress progress-sm">
+                <div class="progress-bar bg-success" style="width: {{ (row.pos*100/total)|round(1) }}%"></div>
+                <div class="progress-bar bg-secondary" style="width: {{ (row.neu*100/total)|round(1) }}%"></div>
+                <div class="progress-bar bg-danger" style="width: {{ (row.neg*100/total)|round(1) }}%"></div>
+              </div>
+            </td>
+            <td>
+              {% if row.improve and row.improve|length > 0 %}
+                <ul class="mb-0 ps-3">
+                  {% for p in row.improve %}
+                    <li><small>{{ p }}</small></li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <small class="text-muted">—</small>
+              {% endif %}
+            </td>
+            <td><span class="badge bg-success-subtle text-success">{{ row.pos }}</span></td>
+            <td><span class="badge bg-secondary-subtle text-secondary">{{ row.neu }}</span></td>
+            <td><span class="badge bg-danger-subtle text-danger">{{ row.neg }}</span></td>
+            <td>
+              <div class="btn-group btn-group-sm">
+                <a class="btn btn-outline-primary" href="{{ url_for('admin_course', course_id=row.course_id) }}"><i class="bi bi-eye"></i> View</a>
+                <a class="btn btn-outline-secondary" href="{{ url_for('admin_course_pdf', course_id=row.course_id) }}"><i class="bi bi-filetype-pdf"></i> PDF</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const courses = {{ data|tojson|safe }};
+
+  const totalReviews  = courses.reduce((s, c) => s + (c.n || 0), 0);
+  const totalWeighted = courses.reduce((s, c) => s + (c.avg_rating || 0) * (c.n || 0), 0);
+  const overallAvg    = totalReviews ? (totalWeighted / totalReviews) : 0;
+
+  const sumPos = courses.reduce((s, c) => s + (c.pos || 0), 0);
+  const sumNeu = courses.reduce((s, c) => s + (c.neu || 0), 0);
+  const sumNeg = courses.reduce((s, c) => s + (c.neg || 0), 0);
+
+  const $ = (id) => document.getElementById(id);
+  if ($('kpiTotal')) $('kpiTotal').textContent = totalReviews;
+  if ($('kpiAvg'))   $('kpiAvg').textContent   = overallAvg.toFixed(2);
+  if ($('kpiPos'))   $('kpiPos').textContent   = sumPos;
+  if ($('kpiNeu'))   $('kpiNeu').textContent   = sumNeu;
+  if ($('kpiNeg'))   $('kpiNeg').textContent   = sumNeg;
+
+  const canvas = $('sentimentChart');
+  const err = $('chartError');
+  if (!canvas) return;
+
+  const labels = courses.map(c => c.code);
+  const dsPos  = courses.map(c => c.pos || 0);
+  const dsNeu  = courses.map(c => c.neu || 0);
+  const dsNeg  = courses.map(c => c.neg || 0);
+
+  if (typeof Chart === 'undefined') { if (err) {err.style.display='block'; err.textContent='Chart.js failed to load';} return; }
+
+  new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Positive', data: dsPos, backgroundColor: '#198754' },
+        { label: 'Neutral',  data: dsNeu, backgroundColor: '#6c757d' },
+        { label: 'Negative', data: dsNeg, backgroundColor: '#dc3545' },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        x: { stacked: true, ticks: { autoSkip: false } },
+        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+      }
+    }
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3">Submit Course Feedback</h3>
+<div class="card shadow-sm">
+  <div class="card-body">
+    <form method="post" action="{{ url_for('submit_review') }}">
+      <div class="row g-3">
+        <div class="col-md-5">
+          <label class="form-label">Course</label>
+          <select name="course_id" class="form-select" required>
+            <option value="" selected disabled>Choose...</option>
+            {% for c in courses %}
+            <option value="{{ c.id }}">{{ c.code }} — {{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">Rating</label>
+          <select name="rating" class="form-select" required>
+            {% for r in [1,2,3,4,5] %}
+            <option value="{{ r }}">{{ r }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label">Your Feedback</label>
+          <textarea name="text" class="form-control" rows="4" placeholder="Share your experience..." required></textarea>
+        </div>
+      </div>
+      <div class="mt-3">
+        <button class="btn btn-primary">Submit</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
